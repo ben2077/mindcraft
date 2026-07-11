@@ -4,14 +4,79 @@ import { queryList } from './queries.js';
 
 let suppressNoDomainWarning = true;
 
+/** @type {object[]} */
 const commandList = queryList.concat(actionsList);
 const commandMap = {};
 for (let command of commandList) {
     commandMap[command.name] = command;
 }
 
+/** Names registered as external (or marked) actions for isAction(). */
+const actionNameSet = new Set(actionsList.map(a => a.name));
+
+/**
+ * Register a command at runtime (built-in tables + external modules).
+ * @param {object} command - { name, description, params?, perform }
+ * @param {{ kind?: 'action'|'query', overwrite?: boolean }} options
+ * @returns {object} normalized command
+ */
+export function registerCommand(command, options = {}) {
+    if (!command || typeof command.perform !== 'function') {
+        throw new Error('registerCommand requires an object with a perform(agent, ...args) function');
+    }
+    let name = command.name;
+    if (!name || typeof name !== 'string') {
+        throw new Error('registerCommand requires command.name (e.g. "!myTool")');
+    }
+    if (!name.startsWith('!')) {
+        name = '!' + name;
+    }
+
+    const kind = options.kind || command.kind || 'query';
+    const overwrite = options.overwrite !== false;
+    const normalized = {
+        ...command,
+        name,
+        description: command.description || name,
+        kind,
+    };
+
+    if (commandMap[name]) {
+        if (!overwrite) {
+            throw new Error(`Command ${name} is already registered`);
+        }
+        console.warn(`[commands] overwriting command ${name}`);
+        const idx = commandList.findIndex(c => c.name === name);
+        if (idx >= 0) {
+            commandList.splice(idx, 1);
+        }
+        actionNameSet.delete(name);
+    }
+
+    commandList.push(normalized);
+    commandMap[name] = normalized;
+    if (kind === 'action') {
+        actionNameSet.add(name);
+    }
+    return normalized;
+}
+
+/**
+ * Register multiple commands.
+ * @param {object[]} commands
+ * @param {{ kind?: 'action'|'query' }} options
+ */
+export function registerCommands(commands, options = {}) {
+    return commands.map(c => registerCommand(c, options));
+}
+
 export function getCommand(name) {
     return commandMap[name];
+}
+
+/** Snapshot of all registered command names (for tests / debugging). */
+export function listCommandNames() {
+    return commandList.map(c => c.name);
 }
 
 export function blacklistCommands(commands) {
@@ -22,7 +87,11 @@ export function blacklistCommands(commands) {
             continue;
         }
         delete commandMap[command_name];
-        delete commandList.find(command => command.name === command_name);
+        actionNameSet.delete(command_name);
+        const idx = commandList.findIndex(command => command.name === command_name);
+        if (idx >= 0) {
+            commandList.splice(idx, 1);
+        }
     }
 }
 
@@ -182,7 +251,9 @@ export function truncCommandMessage(message) {
 }
 
 export function isAction(name) {
-    return actionsList.find(action => action.name === name) !== undefined;
+    if (!name) return false;
+    if (!name.startsWith('!')) name = '!' + name;
+    return actionNameSet.has(name);
 }
 
 /**

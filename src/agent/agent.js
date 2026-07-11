@@ -5,6 +5,7 @@ import { Prompter } from '../models/prompter.js';
 import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
 import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, blacklistCommands } from './commands/index.js';
+import { loadExternalModules } from './commands/external_modules.js';
 import { ActionManager } from './action_manager.js';
 import { NPCContoller } from './npc/controller.js';
 import { MemoryBank } from './memory_bank.js';
@@ -23,6 +24,15 @@ export class Agent {
         this.last_sender = null;
         this.count_id = count_id;
         this._disconnectHandled = false;
+
+        // Pluggable tools (openworld node, custom integrations). Must run before
+        // prompter/examples so command docs include external commands.
+        try {
+            await loadExternalModules();
+        } catch (err) {
+            console.error('Failed to load external_modules:', err);
+            throw err;
+        }
 
         // Initialize components
         this.actions = new ActionManager(this);
