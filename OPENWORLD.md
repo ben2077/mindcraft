@@ -28,11 +28,30 @@ This directory is a **Mindcraft checkout with a thin pluggable extension surface
 git tag openworld-external-modules-v0.1
 ```
 
+## Node version
+
+Use **Node 20** (this repo has `.nvmrc`):
+
+```bash
+nvm install 20 && nvm use 20
+npm install
+```
+
+Node 24+ often fails building native deps (`gl` / canvas). Mindcraft upstream also recommends 18/20 LTS.
+
 ## Quick path: agent + shared ledger with craft-mod
 
 1. `python3 ../craft-mod/tools/mock-node-server/server.py`
 2. Minecraft world open to LAN `:55916`
-3. `node main.js` (this repo; `external_modules` already points at openworld_node)
-4. Optional: `../craft-mod` `./gradlew runClient` — human HUD reads the same `/v1/hud`
+3. Configure `keys.json` from `keys.example.json`
+4. `nvm use 20 && node main.js` (`external_modules` already includes openworld_node)
+5. Optional: `../craft-mod` `./gradlew runClient` — human HUD reads the same `/v1/hud`
 
 Same numbers → agent tools and human HUD share one mock ledger.
+
+## Verified locally
+
+```text
+loadExternalModules → !echo, !nodeGetHud, !nodeGetBalance registered
+!nodeGetHud → balance/energy/height from mock-node :8545
+```
